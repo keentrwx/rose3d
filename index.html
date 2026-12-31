@@ -25,6 +25,20 @@
       height: 100vh;
       display: block;
     }
+    #error-box {
+      display: none;
+      position: fixed;
+      top: 20px;
+      left: 16px;
+      right: 16px;
+      background: rgba(180, 20, 50, 0.9);
+      color: #fff;
+      padding: 12px;
+      border-radius: 8px;
+      font-size: 13px;
+      z-index: 9999;
+      word-break: break-word;
+    }
     .overlay-ui {
       position: fixed;
       bottom: 28px;
@@ -65,16 +79,26 @@
       background: rgba(255, 65, 125, 0.32);
     }
   </style>
+  <script>
+    window.addEventListener('error', function(e) {
+      const box = document.getElementById('error-box');
+      if (box) {
+        box.style.display = 'block';
+        box.textContent = 'Ошибка: ' + (e.message || 'Не удалось загрузить скрипт');
+      }
+    });
+  </script>
   <script type="importmap">
     {
       "imports": {
-        "three": "https://unpkg.com",
-        "three/addons/": "https://unpkg.com"
+        "three": "https://jsdelivr.net",
+        "three/addons/": "https://jsdelivr.net"
       }
     }
   </script>
 </head>
 <body>
+  <div id="error-box"></div>
   <div id="canvas-container"></div>
 
   <div class="overlay-ui">
@@ -120,6 +144,7 @@
       "Mwen renmen ou", "M'bi fe", "Nga yɛ dɔ wo", "Me do wo", "Kuv hlub koj",
       "Kuv nyiam koj", "사랑해"
     ];
+
     const container = document.getElementById('canvas-container');
     const scene = new THREE.Scene();
     scene.fog = new THREE.FogExp2(0x030103, 0.032);
