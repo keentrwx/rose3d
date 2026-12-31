@@ -357,7 +357,7 @@
         }
 
         roseMesh.rotation.y = elapsed * 0.22;
-        controls.update();
+        if (controls && controls.update) controls.update();
         renderer.render(scene, camera);
       }
 
