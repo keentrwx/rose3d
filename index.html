@@ -3,53 +3,64 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Rose of Love</title>
+  <title>Rose of 117 Languages</title>
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; user-select: none; -webkit-user-select: none; }
-    html, body { width: 100%; height: 100%; overflow: hidden; background: #020102; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    html, body {
+      width: 100%; height: 100%; overflow: hidden;
+      background-color: #020102;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
     #canvas-container { width: 100vw; height: 100vh; display: block; }
-    #status-msg {
+    #loader {
       position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%);
-      color: #ff8fb3; font-size: 14px; text-align: center; z-index: 20; pointer-events: none;
+      color: #ff8fb3; font-size: 14px; letter-spacing: 0.5px;
+      text-align: center; z-index: 30; pointer-events: none;
     }
-    .overlay-ui {
-      position: fixed; bottom: 24px; left: 0; width: 100%; text-align: center;
-      pointer-events: none; z-index: 10;
+    .ui-bar {
+      position: fixed; bottom: 24px; left: 0; width: 100%;
+      display: flex; justify-content: center; gap: 10px;
+      z-index: 20; pointer-events: none;
     }
-    .replay-btn {
-      pointer-events: auto; background: rgba(255, 65, 125, 0.14);
-      border: 1px solid rgba(255, 105, 155, 0.35); color: rgba(255, 214, 229, 0.85);
-      padding: 7px 16px; border-radius: 20px; font-size: 12px; cursor: pointer;
+    .btn {
+      pointer-events: auto;
+      background: rgba(255, 65, 125, 0.14);
+      border: 1px solid rgba(255, 115, 165, 0.38);
+      color: rgba(255, 220, 232, 0.9);
+      padding: 8px 18px; border-radius: 20px;
+      font-size: 12px; cursor: pointer;
+      backdrop-filter: blur(6px);
+      transition: transform 0.15s ease, background 0.2s ease;
     }
-    .replay-btn:active { transform: scale(0.95); background: rgba(255, 65, 125, 0.3); }
+    .btn:active { transform: scale(0.95); background: rgba(255, 65, 125, 0.32); }
   </style>
 </head>
 <body>
-  <div id="status-msg">Загрузка...</div>
+  <div id="loader">Инициализация 3D-сцены...</div>
   <div id="canvas-container"></div>
 
-  <div class="overlay-ui">
-    <button class="replay-btn" id="replayBtn">Собрать заново</button>
+  <div class="ui-bar">
+    <button class="btn" id="replayBtn">Собрать заново</button>
   </div>
 
   <script>
-    function loadScript(src) {
+    function loadScript(url) {
       return new Promise((resolve, reject) => {
         const s = document.createElement('script');
-        s.src = src;
+        s.src = url;
         s.onload = resolve;
-        s.onerror = () => reject(new Error('Ошибка загрузки: ' + src));
+        s.onerror = () => reject(new Error('Не удалось загрузить: ' + url));
         document.head.appendChild(s);
       });
     }
 
-    async function boot() {
-      const statusEl = document.getElementById('status-msg');
+    async function startApp() {
+      const loader = document.getElementById('loader');
       try {
-        const cdn = ['https:/', 'cdn.jsdelivr.net', 'npm', 'three@0.147.0'].join('/');
-        const tgUrl = ['https:/', 'telegram.org', 'js', 'telegram-web-app.js'].join('/');
+        const tgSrc = ['https:/', 'telegram.org', 'js', 'telegram-web-app.js'].join('/');
+        const threeBase = ['https:/', 'cdn.jsdelivr.net', 'npm', 'three@0.147.0'].join('/');
 
-        loadScript(tgUrl).then(() => {
+        loadScript(tgSrc).then(() => {
           const tg = window.Telegram?.WebApp;
           if (tg) {
             tg.ready();
@@ -59,22 +70,22 @@
           }
         }).catch(() => {});
 
-        await loadScript(cdn + '/build/three.min.js');
-        await loadScript(cdn + '/examples/js/controls/OrbitControls.js');
+        await loadScript(threeBase + '/build/three.min.js');
+        await loadScript(threeBase + '/examples/js/controls/OrbitControls.js');
 
-        statusEl.style.display = 'none';
-        initRose();
-      } catch (err) {
-        statusEl.style.color = '#ff4d6d';
-        statusEl.textContent = err.message;
+        loader.style.display = 'none';
+        buildRoseScene();
+      } catch (e) {
+        loader.style.color = '#ff4d6d';
+        loader.textContent = e.message;
       }
     }
 
-    window.addEventListener('DOMContentLoaded', boot);
+    window.addEventListener('DOMContentLoaded', startApp);
   </script>
   <script>
-    function initRose() {
-      const PHRASES = [
+    function buildRoseScene() {
+      const PHRASES_117 = [
         "I Love You", "Я тебя люблю", "Je t'aime", "Te amo", "Ich liebe dich",
         "Ti amo", "Eu te amo", "愛してる", "사랑합니다", "我爱你",
         "أحبك", "मैं तुमसे प्यार करता हूँ", "আমি তোমায় ভালোবাসি", "Seni seviyorum", "Ik hou van jou",
@@ -101,30 +112,11 @@
         "Kuv nyiam koj", "사랑해"
       ];
 
-      const container = document.getElementById('canvas-container');
-      const scene = new THREE.Scene();
-      scene.fog = new THREE.FogExp2(0x020102, 0.025);
-
-      const camera = new THREE.PerspectiveCamera(46, window.innerWidth / window.innerHeight, 0.1, 100);
-      camera.position.set(0, 2.8, 14.5);
-
-      const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-      renderer.setSize(window.innerWidth, window.innerHeight);
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-      container.appendChild(renderer.domElement);
-
-      const controls = THREE.OrbitControls ? new THREE.OrbitControls(camera, renderer.domElement) : null;
-      if (controls) {
-        controls.enableDamping = true;
-        controls.dampingFactor = 0.05;
-        controls.enablePan = false;
-        controls.minDistance = 2.5;
-        controls.maxDistance = 24;
-        controls.target.set(0, 0.4, 0);
-      }
-
-      function createTextAtlas() {
-        const cols = 8, rows = 16, cellW = 256, cellH = 64;
+      function createHighResAtlas() {
+        const cols = 8;
+        const rows = 16;
+        const cellW = 256;
+        const cellH = 64;
         const canvas = document.createElement('canvas');
         canvas.width = cols * cellW;
         canvas.height = rows * cellH;
@@ -135,181 +127,269 @@
         ctx.textBaseline = 'middle';
 
         for (let i = 0; i < cols * rows; i++) {
-          const phrase = PHRASES[i % PHRASES.length];
+          const text = PHRASES_117[i % PHRASES_117.length];
           const col = i % cols;
           const row = Math.floor(i / cols);
-          const cx = col * cellW + cellW / 2;
-          const cy = row * cellH + cellH / 2;
-          const fontSize = phrase.length > 18 ? 22 : phrase.length > 12 ? 27 : 31;
-          ctx.font = '600 ' + fontSize + 'px "Segoe UI", Arial, sans-serif';
-          ctx.shadowColor = 'rgba(255, 255, 255, 0.9)';
-          ctx.shadowBlur = 5;
+          const x = col * cellW + cellW * 0.5;
+          const y = row * cellH + cellH * 0.5;
+
+          const size = text.length > 20 ? 21 : text.length > 14 ? 26 : 31;
+          ctx.font = '600 ' + size + 'px "Segoe UI", Roboto, Arial, sans-serif';
+          ctx.shadowColor = 'rgba(255, 255, 255, 0.95)';
+          ctx.shadowBlur = 4;
           ctx.fillStyle = '#ffffff';
-          ctx.fillText(phrase, cx, cy);
+          ctx.fillText(text, x, y);
         }
 
         const texture = new THREE.CanvasTexture(canvas);
+        texture.minFilter = THREE.LinearFilter;
+        texture.magFilter = THREE.LinearFilter;
         texture.needsUpdate = true;
         return { texture, cols, rows };
       }
+      const container = document.getElementById('canvas-container');
+      const scene = new THREE.Scene();
+      scene.fog = new THREE.FogExp2(0x020102, 0.022);
 
-      const atlas = createTextAtlas();
-      const PARTICLE_COUNT = 4400;
-      const startPositions = new Float32Array(PARTICLE_COUNT * 3);
-      const closedPositions = new Float32Array(PARTICLE_COUNT * 3);
-      const openPositions = new Float32Array(PARTICLE_COUNT * 3);
-      const petalLayer = new Float32Array(PARTICLE_COUNT);
-      const colors = new Float32Array(PARTICLE_COUNT * 3);
-      const uvOffsets = new Float32Array(PARTICLE_COUNT * 2);
-      const scales = new Float32Array(PARTICLE_COUNT);
-      const randomSeeds = new Float32Array(PARTICLE_COUNT);
+      const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 120);
+      camera.position.set(0, 2.6, 15.2);
 
-      const colorCore = new THREE.Color(0x6e0522);
-      const colorDeep = new THREE.Color(0xc91e56);
-      const colorPink = new THREE.Color(0xf76396);
-      const colorLight = new THREE.Color(0xffcfe0);
-      const colorStem = new THREE.Color(0x287a4a);
-      const colorLeaf = new THREE.Color(0x42ad66);
+      const renderer = new THREE.WebGLRenderer({
+        antialias: true,
+        powerPreference: 'high-performance'
+      });
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      container.appendChild(renderer.domElement);
 
-      const budCount = Math.floor(PARTICLE_COUNT * 0.82);
-      const stemCount = Math.floor(PARTICLE_COUNT * 0.09);
-      const leafCount = PARTICLE_COUNT - budCount - stemCount;
+      const controls = THREE.OrbitControls ? new THREE.OrbitControls(camera, renderer.domElement) : null;
+      if (controls) {
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.05;
+        controls.enablePan = false;
+        controls.minDistance = 2.0;
+        controls.maxDistance = 26.0;
+        controls.target.set(0, 0.3, 0);
+      }
 
-      let idx = 0;
-      const TOTAL_PETALS = 34;
+      const atlas = createHighResAtlas();
+
+      // 6 800 частиц для высокой плотности лепестков и четкости букв
+      const TOTAL_PARTICLES = 6800;
+      const startPos = new Float32Array(TOTAL_PARTICLES * 3);
+      const closedPos = new Float32Array(TOTAL_PARTICLES * 3);
+      const openPos = new Float32Array(TOTAL_PARTICLES * 3);
+      const layerAttr = new Float32Array(TOTAL_PARTICLES);
+      const colorAttr = new Float32Array(TOTAL_PARTICLES * 3);
+      const uvOffsetAttr = new Float32Array(TOTAL_PARTICLES * 2);
+      const scaleAttr = new Float32Array(TOTAL_PARTICLES);
+      const seedAttr = new Float32Array(TOTAL_PARTICLES);
+
+      // Палитра естественной розовой розы с глубокими тенями внутри бутона
+      const cCenterDark = new THREE.Color(0x520319);
+      const cInnerCrimson = new THREE.Color(0xa8113f);
+      const cMidPink = new THREE.Color(0xe8487f);
+      const cOuterBlush = new THREE.Color(0xffb5cf);
+      const cTipHighlight = new THREE.Color(0xffe0ec);
+
+      const cStemDark = new THREE.Color(0x1b5936);
+      const cStemBright = new THREE.Color(0x38945e);
+      const cLeafEdge = new THREE.Color(0x57c47e);
+
+      const budParticles = Math.floor(TOTAL_PARTICLES * 0.84);
+      const sepalParticles = Math.floor(TOTAL_PARTICLES * 0.03);
+      const stemParticles = Math.floor(TOTAL_PARTICLES * 0.06);
+      const leafParticles = TOTAL_PARTICLES - budParticles - sepalParticles - stemParticles;
+
+      let ptr = 0;
+      // 1. Генерация 48 объемных лепестков с естественной чашеобразной формой и отворотами краев
+      const PETAL_COUNT = 48;
       const goldenAngle = Math.PI * (3 - Math.sqrt(5));
 
-      // Генерация 34 отдельных 3D-лепестков розы
-      for (let i = 0; i < budCount; i++, idx++) {
-        const pIndex = i % TOTAL_PETALS;
-        const layerT = pIndex / (TOTAL_PETALS - 1); // 0 = центр, 1 = внешний край
-        petalLayer[idx] = layerT;
+      for (let i = 0; i < budParticles; i++, ptr++) {
+        const petalIdx = i % PETAL_COUNT;
+        const layerT = petalIdx / (PETAL_COUNT - 1); // 0 = сердцевина, 1 = внешние лепестки
+        layerAttr[ptr] = layerT;
 
-        const baseAngle = pIndex * goldenAngle;
-        const u = Math.random(); // ширина лепестка: 0..1
-        const v = Math.random(); // высота от основания к краю лепестка: 0..1
-
-        // Округлая форма лепестка (широкая сверху, сужается к основанию)
-        const widthProfile = Math.sin(Math.pow(v, 0.72) * Math.PI);
-        const angularWidth = (0.55 + layerT * 0.65) * widthProfile;
-        const localAngle = baseAngle + (u - 0.5) * angularWidth;
-
-        // Волнистость и отворот верхнего края лепестка (как в видео)
-        const edgeCurl = Math.pow(v, 2.4) * (0.25 + layerT * 0.65);
-        const cupBelly = Math.sin(v * Math.PI) * (0.28 + layerT * 0.42);
-        const ripple = Math.sin(u * Math.PI * 3.0 + pIndex) * 0.08 * v;
-
-        // 1. Закрытый высокий бутон (00:08 - 00:11 видео)
-        const closedR = 0.25 + layerT * 1.15 + cupBelly * 0.45 + edgeCurl * 0.2;
-        const closedY = 0.85 + v * (2.35 - layerT * 0.35) + ripple * 0.4;
-        closedPositions[idx * 3] = closedR * Math.cos(localAngle);
-        closedPositions[idx * 3 + 1] = closedY;
-        closedPositions[idx * 3 + 2] = closedR * Math.sin(localAngle);
-
-        // 2. Пышно раскрытый цветок (00:13 - 00:19 видео)
-        const tiltOut = 0.15 + Math.pow(layerT, 1.15) * 1.18; // угол раскрытия яруса
-        const petalLen = 1.65 + layerT * 1.45;
-        const radialDist = 0.22 + layerT * 1.05 + Math.sin(v * tiltOut) * petalLen + cupBelly + edgeCurl;
-        const openY = 0.95 + Math.cos(v * tiltOut) * petalLen - Math.pow(layerT, 1.7) * 0.95 + ripple;
-
-        openPositions[idx * 3] = radialDist * Math.cos(localAngle);
-        openPositions[idx * 3 + 1] = openY;
-        openPositions[idx * 3 + 2] = radialDist * Math.sin(localAngle);
-
-        // Реалистичный градиент: темная глубина у основания и светлые края лепестков
-        const c = new THREE.Color();
-        const shade = Math.min(1.0, layerT * 0.55 + v * 0.55);
-        if (shade < 0.35) c.lerpColors(colorCore, colorDeep, shade / 0.35);
-        else if (shade < 0.75) c.lerpColors(colorDeep, colorPink, (shade - 0.35) / 0.4);
-        else c.lerpColors(colorPink, colorLight, (shade - 0.75) / 0.25);
-
-        c.offsetHSL((Math.random() - 0.5) * 0.015, 0, (Math.random() - 0.5) * 0.06);
-        colors[idx * 3] = c.r;
-        colors[idx * 3 + 1] = c.g;
-        colors[idx * 3 + 2] = c.b;
-        scales[idx] = 0.78 + layerT * 0.52;
-      }
-
-      // Стебель
-      for (let i = 0; i < stemCount; i++, idx++) {
-        const t = i / stemCount;
-        petalLayer[idx] = -1.0;
-        const y = 0.9 - t * 5.6;
-        const bendX = Math.sin(t * Math.PI * 1.1) * 0.32;
-        const bendZ = Math.cos(t * Math.PI * 0.8) * 0.14;
-        const theta = Math.random() * Math.PI * 2;
-        const r = 0.11 + Math.random() * 0.08;
-
-        const px = bendX + Math.cos(theta) * r;
-        const pz = bendZ + Math.sin(theta) * r;
-        closedPositions[idx * 3] = openPositions[idx * 3] = px;
-        closedPositions[idx * 3 + 1] = openPositions[idx * 3 + 1] = y;
-        closedPositions[idx * 3 + 2] = openPositions[idx * 3 + 2] = pz;
-
-        const c = colorStem.clone().offsetHSL(0, 0, (Math.random() - 0.5) * 0.1);
-        colors[idx * 3] = c.r; colors[idx * 3 + 1] = c.g; colors[idx * 3 + 2] = c.b;
-        scales[idx] = 0.72;
-      }
-
-      // Резные листья
-      for (let i = 0; i < leafCount; i++, idx++) {
-        const isSecondLeaf = i % 2 === 0;
-        petalLayer[idx] = -1.0;
+        const baseTheta = petalIdx * goldenAngle;
+        // Распределяем частицы плотнее ближе к верхнему краю лепестка, как на видео
         const u = Math.random();
-        const v = (Math.random() - 0.5) * 2;
-        const leafWidth = Math.sin(u * Math.PI) * 0.9 * (1 - u * 0.25);
-        const localX = u * 2.2;
-        const localZ = v * leafWidth;
-        const localY = Math.sin(u * Math.PI) * 0.25 - Math.abs(v) * 0.12;
-        const dir = isSecondLeaf ? 1 : -1;
-        const attachY = isSecondLeaf ? -1.2 : -2.1;
+        const v = Math.pow(Math.random(), 0.78);
 
-        const px = dir * (localX * Math.cos(0.32) - localY * Math.sin(0.32)) + (isSecondLeaf ? 0.22 : 0.12);
-        const py = attachY + localX * Math.sin(0.32) + localY * Math.cos(0.32);
-        const pz = localZ + dir * 0.15;
+        // Сердцевидный / округлый контур каждого лепестка
+        const heartNotch = 1.0 - 0.14 * Math.exp(-Math.pow((u - 0.5) * 6.0, 2.0)) * Math.pow(v, 3.0);
+        const widthCurve = Math.sin(Math.pow(v, 0.68) * Math.PI) * heartNotch;
 
-        closedPositions[idx * 3] = openPositions[idx * 3] = px;
-        closedPositions[idx * 3 + 1] = openPositions[idx * 3 + 1] = py;
-        closedPositions[idx * 3 + 2] = openPositions[idx * 3 + 2] = pz;
+        // Внутренние лепестки закручены спиралью сильнее, внешние шире
+        const spiralTwist = (1.0 - layerT) * (1.2 - v * 0.7);
+        const angularSpan = (0.65 + layerT * 0.85) * widthCurve;
+        const theta = baseTheta + (u - 0.5) * angularSpan + spiralTwist;
 
-        const c = colorLeaf.clone().lerp(colorStem, Math.abs(v) * 0.45);
-        colors[idx * 3] = c.r; colors[idx * 3 + 1] = c.g; colors[idx * 3 + 2] = c.b;
-        scales[idx] = 0.75;
+        // Объемный изгиб (пузатость) лепестка и волнистый отворот края
+        const belly = Math.sin(v * Math.PI) * (0.24 + layerT * 0.52);
+        const topCurl = Math.pow(v, 2.8) * (0.18 + layerT * 0.75);
+        const sideCup = Math.cos((u - 0.5) * Math.PI) * 0.22 * (0.3 + layerT);
+        const ruffle = Math.sin(u * Math.PI * 4.0 + petalIdx * 1.7) * 0.065 * Math.pow(v, 1.5);
+
+        // --- ФОРМА 1: Высокий туго свернутый бутон ---
+        const closedRadius = 0.16 + Math.pow(layerT, 0.85) * 1.25 + belly * 0.42 + topCurl * 0.15;
+        const closedHeight = 0.75 + v * (2.55 - layerT * 0.45) + ruffle * 0.3;
+
+        closedPos[ptr * 3] = closedRadius * Math.cos(theta);
+        closedPos[ptr * 3 + 1] = closedHeight;
+        closedPos[ptr * 3 + 2] = closedRadius * Math.sin(theta);
+
+        // --- ФОРМА 2: Пышно распустившийся многослойный цветок ---
+        const openTilt = 0.12 + Math.pow(layerT, 1.08) * 1.28;
+        const petalHeight = 1.55 + layerT * 1.65;
+        const openRadius = 0.18 + Math.pow(layerT, 0.92) * 1.15 + Math.sin(v * openTilt) * petalHeight + belly + topCurl + sideCup * 0.35;
+        const openHeight = 0.90 + Math.cos(v * openTilt) * petalHeight - Math.pow(layerT, 1.85) * 1.05 + ruffle;
+
+        openPos[ptr * 3] = openRadius * Math.cos(theta);
+        openPos[ptr * 3 + 1] = openHeight;
+        openPos[ptr * 3 + 2] = openRadius * Math.sin(theta);
+
+        // Многоступенчатое окрашивание с имитацией света и глубины между лепестками
+        const col = new THREE.Color();
+        const lightFactor = Math.min(1.0, layerT * 0.48 + v * 0.58 + sideCup * 0.25);
+
+        if (lightFactor < 0.28) {
+          col.lerpColors(cCenterDark, cInnerCrimson, lightFactor / 0.28);
+        } else if (lightFactor < 0.62) {
+          col.lerpColors(cInnerCrimson, cMidPink, (lightFactor - 0.28) / 0.34);
+        } else if (lightFactor < 0.88) {
+          col.lerpColors(cMidPink, cOuterBlush, (lightFactor - 0.62) / 0.26);
+        } else {
+          col.lerpColors(cOuterBlush, cTipHighlight, (lightFactor - 0.88) / 0.12);
+        }
+
+        col.offsetHSL((Math.random() - 0.5) * 0.015, 0, (Math.random() - 0.5) * 0.05);
+        colorAttr[ptr * 3] = col.r;
+        colorAttr[ptr * 3 + 1] = col.g;
+        colorAttr[ptr * 3 + 2] = col.b;
+
+        scaleAttr[ptr] = 0.72 + layerT * 0.48 + v * 0.15;
+      }
+      // 2. Пять заостренных чашелистиков под бутоном
+      for (let i = 0; i < sepalParticles; i++, ptr++) {
+        layerAttr[ptr] = -1.0;
+        const sepalIdx = i % 5;
+        const baseA = (sepalIdx / 5) * Math.PI * 2 + 0.4;
+        const u = Math.random();
+        const w = (Math.random() - 0.5) * 2.0;
+        const width = (1.0 - u) * 0.32;
+
+        const rClosed = 0.25 + u * 1.15;
+        const yClosed = 0.82 + Math.sin(u * Math.PI * 0.7) * 0.45 - u * 0.25;
+
+        const rOpen = 0.28 + u * 1.65;
+        const yOpen = 0.82 - Math.pow(u, 1.5) * 0.65;
+
+        const angle = baseA + w * width;
+        closedPos[ptr * 3] = rClosed * Math.cos(angle);
+        closedPos[ptr * 3 + 1] = yClosed;
+        closedPos[ptr * 3 + 2] = rClosed * Math.sin(angle);
+
+        openPos[ptr * 3] = rOpen * Math.cos(angle);
+        openPos[ptr * 3 + 1] = yOpen;
+        openPos[ptr * 3 + 2] = rOpen * Math.sin(angle);
+
+        const col = cStemBright.clone().lerp(cLeafEdge, u * 0.5);
+        colorAttr[ptr * 3] = col.r; colorAttr[ptr * 3 + 1] = col.g; colorAttr[ptr * 3 + 2] = col.b;
+        scaleAttr[ptr] = 0.65;
       }
 
-      for (let i = 0; i < PARTICLE_COUNT; i++) {
-        startPositions[i * 3] = (Math.random() - 0.5) * 32;
-        startPositions[i * 3 + 1] = (Math.random() - 0.5) * 26;
-        startPositions[i * 3 + 2] = (Math.random() - 0.5) * 32;
+      // 3. Изогнутый стебель с небольшими шипами
+      for (let i = 0; i < stemParticles; i++, ptr++) {
+        layerAttr[ptr] = -1.0;
+        const t = i / stemParticles;
+        const y = 0.85 - t * 6.0;
+        const curveX = Math.sin(t * Math.PI * 1.15) * 0.36;
+        const curveZ = Math.cos(t * Math.PI * 0.85) * 0.16;
+        const theta = Math.random() * Math.PI * 2;
+        let r = 0.11 + Math.random() * 0.07;
 
-        const cellIndex = Math.floor(Math.random() * (atlas.cols * atlas.rows));
-        const col = cellIndex % atlas.cols;
-        const row = Math.floor(cellIndex / atlas.cols);
-        uvOffsets[i * 2] = col / atlas.cols;
-        uvOffsets[i * 2 + 1] = 1.0 - (row + 1) / atlas.rows;
-        randomSeeds[i] = Math.random();
+        // Периодические шипы вдоль стебля
+        if (i % 28 === 0) {
+          r += 0.22;
+        }
+
+        const px = curveX + Math.cos(theta) * r;
+        const pz = curveZ + Math.sin(theta) * r;
+        closedPos[ptr * 3] = openPos[ptr * 3] = px;
+        closedPos[ptr * 3 + 1] = openPos[ptr * 3 + 1] = y;
+        closedPos[ptr * 3 + 2] = openPos[ptr * 3 + 2] = pz;
+
+        const col = cStemDark.clone().lerp(cStemBright, Math.random());
+        colorAttr[ptr * 3] = col.r; colorAttr[ptr * 3 + 1] = col.g; colorAttr[ptr * 3 + 2] = col.b;
+        scaleAttr[ptr] = 0.68;
       }
 
-      const baseGeometry = new THREE.PlaneGeometry(0.96, 0.24);
-      const geometry = new THREE.InstancedBufferGeometry();
-      geometry.index = baseGeometry.index;
-      geometry.attributes.position = baseGeometry.attributes.position;
-      geometry.attributes.uv = baseGeometry.attributes.uv;
+      // 4. Два крупных резных листа с центральной жилкой
+      for (let i = 0; i < leafParticles; i++, ptr++) {
+        layerAttr[ptr] = -1.0;
+        const rightLeaf = i % 2 === 0;
+        const u = Math.random(); // от стебля к кончику листа
+        const v = (Math.random() - 0.5) * 2.0;
 
-      geometry.setAttribute('aStartPos', new THREE.InstancedBufferAttribute(startPositions, 3));
-      geometry.setAttribute('aClosedPos', new THREE.InstancedBufferAttribute(closedPositions, 3));
-      geometry.setAttribute('aOpenPos', new THREE.InstancedBufferAttribute(openPositions, 3));
-      geometry.setAttribute('aPetalLayer', new THREE.InstancedBufferAttribute(petalLayer, 1));
-      geometry.setAttribute('aColor', new THREE.InstancedBufferAttribute(colors, 3));
-      geometry.setAttribute('aUvOffset', new THREE.InstancedBufferAttribute(uvOffsets, 2));
-      geometry.setAttribute('aScale', new THREE.InstancedBufferAttribute(scales, 1));
-      geometry.setAttribute('aSeed', new THREE.InstancedBufferAttribute(randomSeeds, 1));
+        // Зубчатый край листа розы
+        const serration = 1.0 + Math.sin(u * 38.0) * 0.08;
+        const width = Math.sin(Math.pow(u, 0.75) * Math.PI) * 1.05 * serration;
+        const lx = u * 2.45;
+        const lz = v * width;
+        const ly = Math.sin(u * Math.PI) * 0.32 - Math.abs(v) * 0.16 - Math.pow(u, 2.2) * 0.35;
 
-      const vShader = [
+        const dir = rightLeaf ? 1 : -1;
+        const attachY = rightLeaf ? -1.15 : -2.15;
+        const tilt = 0.34;
+
+        const px = dir * (lx * Math.cos(tilt) - ly * Math.sin(tilt)) + (rightLeaf ? 0.24 : 0.12);
+        const py = attachY + lx * Math.sin(tilt) + ly * Math.cos(tilt);
+        const pz = lz + dir * 0.18;
+
+        closedPos[ptr * 3] = openPos[ptr * 3] = px;
+        closedPos[ptr * 3 + 1] = openPos[ptr * 3 + 1] = py;
+        closedPos[ptr * 3 + 2] = openPos[ptr * 3 + 2] = pz;
+
+        const vein = 1.0 - Math.min(1.0, Math.abs(v) * 2.2);
+        const col = cStemBright.clone().lerp(cLeafEdge, vein * 0.6 + u * 0.3);
+        colorAttr[ptr * 3] = col.r; colorAttr[ptr * 3 + 1] = col.g; colorAttr[ptr * 3 + 2] = col.b;
+        scaleAttr[ptr] = 0.72;
+      }
+      // Заполняем случайные начальные координаты и привязку к ячейкам 117 языков
+      for (let i = 0; i < TOTAL_PARTICLES; i++) {
+        startPos[i * 3] = (Math.random() - 0.5) * 34.0;
+        startPos[i * 3 + 1] = (Math.random() - 0.5) * 28.0;
+        startPos[i * 3 + 2] = (Math.random() - 0.5) * 34.0;
+
+        const cell = Math.floor(Math.random() * (atlas.cols * atlas.rows));
+        const col = cell % atlas.cols;
+        const row = Math.floor(cell / atlas.cols);
+        uvOffsetAttr[i * 2] = col / atlas.cols;
+        uvOffsetAttr[i * 2 + 1] = 1.0 - (row + 1) / atlas.rows;
+
+        seedAttr[i] = Math.random();
+      }
+
+      const plane = new THREE.PlaneGeometry(0.95, 0.24);
+      const geo = new THREE.InstancedBufferGeometry();
+      geo.index = plane.index;
+      geo.attributes.position = plane.attributes.position;
+      geo.attributes.uv = plane.attributes.uv;
+
+      geo.setAttribute('aStartPos', new THREE.InstancedBufferAttribute(startPos, 3));
+      geo.setAttribute('aClosedPos', new THREE.InstancedBufferAttribute(closedPos, 3));
+      geo.setAttribute('aOpenPos', new THREE.InstancedBufferAttribute(openPos, 3));
+      geo.setAttribute('aLayer', new THREE.InstancedBufferAttribute(layerAttr, 1));
+      geo.setAttribute('aColor', new THREE.InstancedBufferAttribute(colorAttr, 3));
+      geo.setAttribute('aUvOffset', new THREE.InstancedBufferAttribute(uvOffsetAttr, 2));
+      geo.setAttribute('aScale', new THREE.InstancedBufferAttribute(scaleAttr, 1));
+      geo.setAttribute('aSeed', new THREE.InstancedBufferAttribute(seedAttr, 1));
+      const vertexShaderCode = [
         'attribute vec3 aStartPos;',
         'attribute vec3 aClosedPos;',
         'attribute vec3 aOpenPos;',
-        'attribute float aPetalLayer;',
+        'attribute float aLayer;',
         'attribute vec3 aColor;',
         'attribute vec2 aUvOffset;',
         'attribute float aScale;',
@@ -323,44 +403,65 @@
         'varying vec3 vColor;',
         'varying float vAlpha;',
         'float easeOutCubic(float x) { return 1.0 - pow(1.0 - x, 3.0); }',
-        'float easeInOutCubic(float x) { return x < 0.5 ? 4.0 * x * x * x : 1.0 - pow(-2.0 * x + 2.0, 3.0) / 2.0; }',
+        'float easeInOutQuint(float x) { return x < 0.5 ? 16.0 * x * x * x * x * x : 1.0 - pow(-2.0 * x + 2.0, 5.0) / 2.0; }',
         'void main() {',
         '  vUv = uv * uAtlasScale + aUvOffset;',
         '  vColor = aColor;',
-        '  float localAssemble = clamp((uAssemble - aSeed * 0.24) / 0.76, 0.0, 1.0);',
-        '  float easedAssemble = easeOutCubic(localAssemble);',
-        '  float layerDelay = aPetalLayer >= 0.0 ? (1.0 - aPetalLayer) * 0.38 : 0.0;',
-        '  float localBloom = clamp((uBloom - layerDelay) / (1.0 - layerDelay), 0.0, 1.0);',
-        '  float easedBloom = easeInOutCubic(localBloom);',
-        '  vec3 budPos = mix(aClosedPos, aOpenPos, easedBloom);',
-        '  vec3 pos = mix(aStartPos, budPos, easedAssemble);',
-        '  float spinAngle = (1.0 - easedAssemble) * 4.2 * (aSeed - 0.5);',
-        '  float s = sin(spinAngle);',
-        '  float c = cos(spinAngle);',
+        '',
+        '  // Волновая сборка частиц из хаоса в закрытый бутон',
+        '  float pAssemble = clamp((uAssemble - aSeed * 0.26) / 0.74, 0.0, 1.0);',
+        '  float eAssemble = easeOutCubic(pAssemble);',
+        '',
+        '  // Каскадное раскрытие: сначала внешние ярусы (aLayer -> 1), затем внутренние',
+        '  float delay = aLayer >= 0.0 ? (1.0 - aLayer) * 0.42 : 0.0;',
+        '  float pBloom = clamp((uBloom - delay) / (1.0 - delay), 0.0, 1.0);',
+        '  float eBloom = easeInOutQuint(pBloom);',
+        '',
+        '  vec3 flowerPos = mix(aClosedPos, aOpenPos, eBloom);',
+        '  vec3 pos = mix(aStartPos, flowerPos, eAssemble);',
+        '',
+        '  // Закручивающий вихрь при слетании фраз',
+        '  float whirl = (1.0 - eAssemble) * 4.8 * (aSeed - 0.5);',
+        '  float s = sin(whirl);',
+        '  float c = cos(whirl);',
         '  pos.xz = mat2(c, -s, s, c) * pos.xz;',
-        '  // Горизонтальные глитч-полосы как на видео',
-        '  float band = sin(pos.y * 14.0 + uTime * 38.0);',
-        '  float glitchShift = step(0.72, abs(band)) * sin(uTime * 61.0 + aSeed * 20.0) * uGlitch * 2.4;',
-        '  pos.x += glitchShift;',
-        '  float breath = sin(uTime * 1.5 + pos.y * 1.3 + aSeed * 6.28) * 0.03 * easedAssemble;',
-        '  pos.x += breath;',
-        '  pos.z += breath * 0.7;',
+        '',
+        '  // Горизонтальные VHS/глитч полосы (как на 00:02, 00:21 и 00:26 в видео)',
+        '  float stripe = sin(pos.y * 16.0 + uTime * 42.0) * cos(pos.y * 7.0 - uTime * 29.0);',
+        '  float glitchOffset = step(0.45, abs(stripe)) * stripe * uGlitch * 3.2;',
+        '  pos.x += glitchOffset;',
+        '',
+        '  // Легкое живое колыхание лепестков',
+        '  float sway = sin(uTime * 1.4 + pos.y * 1.2 + aSeed * 6.28) * 0.028 * eAssemble;',
+        '  pos.x += sway;',
+        '  pos.z += sway * 0.7;',
+        '',
+        '  // Билбординг текста к камере',
         '  vec4 mvPosition = modelViewMatrix * vec4(pos, 1.0);',
-        '  mvPosition.xy += position.xy * aScale * (0.65 + 0.35 * easedAssemble);',
-        '  vAlpha = smoothstep(0.0, 0.22, localAssemble) * 0.94;',
+        '  float sizeFactor = 0.68 + 0.32 * eAssemble;',
+        '  mvPosition.xy += position.xy * aScale * sizeFactor;',
+        '',
+        '  // Плавное проявление первых фраз в начале (00:00 - 00:02)',
+        '  float introFade = smoothstep(0.0, 0.18, pAssemble);',
+        '  vAlpha = introFade * 0.94;',
         '  gl_Position = projectionMatrix * mvPosition;',
         '}'
       ].join('\n');
 
-      const fShader = [
+      const fragmentShaderCode = [
         'uniform sampler2D uAtlas;',
+        'uniform float uGlitch;',
         'varying vec2 vUv;',
         'varying vec3 vColor;',
         'varying float vAlpha;',
         'void main() {',
         '  vec4 tex = texture2D(uAtlas, vUv);',
         '  if (tex.a < 0.08) discard;',
-        '  gl_FragColor = vec4(vColor * tex.rgb * 1.3, tex.a * vAlpha);',
+        '  vec3 finalCol = vColor * tex.rgb * 1.32;',
+        '  // Легкий хроматический сдвиг цвета при VHS-помехах',
+        '  finalCol.r += uGlitch * 0.18;',
+        '  finalCol.g += uGlitch * 0.06;',
+        '  gl_FragColor = vec4(finalCol, tex.a * vAlpha);',
         '}'
       ].join('\n');
 
@@ -373,78 +474,87 @@
           uAtlas: { value: atlas.texture },
           uAtlasScale: { value: new THREE.Vector2(1 / atlas.cols, 1 / atlas.rows) }
         },
-        vertexShader: vShader,
-        fragmentShader: fShader,
+        vertexShader: vertexShaderCode,
+        fragmentShader: fragmentShaderCode,
         transparent: true,
         depthWrite: false,
         blending: THREE.AdditiveBlending
       });
 
-      const roseMesh = new THREE.Mesh(geometry, material);
+      const roseMesh = new THREE.Mesh(geo, material);
       roseMesh.frustumCulled = false;
       scene.add(roseMesh);
-
       let startTime = performance.now();
-      let userInteracted = false;
+      let manualControl = false;
 
       if (controls) {
-        controls.addEventListener('start', () => { userInteracted = true; });
+        controls.addEventListener('start', () => {
+          manualControl = true;
+        });
       }
 
       document.getElementById('replayBtn').addEventListener('click', () => {
         startTime = performance.now();
-        userInteracted = false;
+        manualControl = false;
         if (window.Telegram?.WebApp?.HapticFeedback) {
           window.Telegram.WebApp.HapticFeedback.impactOccurred('light');
         }
       });
 
-      function smoothstep(edge0, edge1, x) {
-        const t = Math.max(0, Math.min(1, (x - edge0) / (edge1 - edge0)));
-        return t * t * (3 - 2 * t);
+      function smoothstep(min, max, val) {
+        const x = Math.max(0, Math.min(1, (val - min) / (max - min)));
+        return x * x * (3 - 2 * x);
       }
 
-      function animate(now) {
-        requestAnimationFrame(animate);
-        const elapsed = (now - startTime) / 1000;
+      function renderLoop(now) {
+        requestAnimationFrame(renderLoop);
+        const t = (now - startTime) / 1000;
 
-        // 1. Сборка в закрытый бутон (0 - 3.6 сек)
-        const assembleProgress = Math.min(elapsed / 3.6, 1.0);
-        // 2. Раскрытие лепестков (3.2 - 7.0 сек)
-        const bloomProgress = Math.min(Math.max((elapsed - 3.2) / 3.8, 0.0), 1.0);
+        // Этап 1 (0 - 6.0 сек): Сборка из хаоса в закрытый высокий бутон
+        const assembleVal = Math.min(t / 6.0, 1.0);
 
-        // Импульсы VHS-помех при сборке и при наезде камеры (как в видео)
-        let glitch = 0.0;
-        if (elapsed < 3.4) glitch = (1.0 - elapsed / 3.4) * 0.85;
-        else if (elapsed > 7.4 && elapsed < 8.6) glitch = Math.sin(((elapsed - 7.4) / 1.2) * Math.PI) * 0.9;
-        else if (elapsed > 11.2 && elapsed < 12.2) glitch = Math.sin(((elapsed - 11.2) / 1.0) * Math.PI) * 0.75;
+        // Этап 2 (6.0 - 12.5 сек): Плавное распускание лепестков
+        const bloomVal = Math.min(Math.max((t - 6.0) / 6.5, 0.0), 1.0);
 
-        material.uniforms.uTime.value = elapsed;
-        material.uniforms.uAssemble.value = assembleProgress;
-        material.uniforms.uBloom.value = bloomProgress;
-        material.uniforms.uGlitch.value = glitch;
-
-        // Кинематографическое движение камеры (наезд внутрь лепестков на 8-11 сек и возврат)
-        if (!userInteracted) {
-          const zoomIn = smoothstep(7.3, 8.5, elapsed);
-          const zoomOut = smoothstep(11.0, 12.4, elapsed);
-          const closeUp = zoomIn * (1.0 - zoomOut);
-
-          const camZ = 14.5 - closeUp * 10.6;
-          const camY = 2.8 - closeUp * 0.6;
-          const targetY = 0.4 + closeUp * 1.45;
-
-          camera.position.set(0, camY, camZ);
-          if (controls) controls.target.set(0, targetY, 0);
-          else camera.lookAt(0, targetY, 0);
+        // Вспышки VHS-помех точно по таймингам видео
+        let glitchVal = 0.0;
+        if (t > 1.2 && t < 5.5) {
+          glitchVal = Math.sin(((t - 1.2) / 4.3) * Math.PI) * 0.95;
+        } else if (t > 13.8 && t < 15.2) {
+          glitchVal = Math.sin(((t - 13.8) / 1.4) * Math.PI) * 1.15;
+        } else if (t > 19.2 && t < 20.6) {
+          glitchVal = Math.sin(((t - 19.2) / 1.4) * Math.PI) * 1.05;
         }
 
-        roseMesh.rotation.y = elapsed * 0.25;
+        material.uniforms.uTime.value = t;
+        material.uniforms.uAssemble.value = assembleVal;
+        material.uniforms.uBloom.value = bloomVal;
+        material.uniforms.uGlitch.value = glitchVal;
+
+        // Этап 3 (14.2 - 20.2 сек): Наезд камеры вглубь лепестков и возврат на общий план
+        if (!manualControl) {
+          const diveIn = smoothstep(14.0, 15.3, t);
+          const pullBack = smoothstep(19.0, 20.5, t);
+          const insideBud = diveIn * (1.0 - pullBack);
+
+          const camZ = 15.2 - insideBud * 12.1;
+          const camY = 2.6 - insideBud * 0.35;
+          const lookY = 0.3 + insideBud * 1.55;
+
+          camera.position.set(0, camY, camZ);
+          if (controls) {
+            controls.target.set(0, lookY, 0);
+          } else {
+            camera.lookAt(0, lookY, 0);
+          }
+        }
+
+        roseMesh.rotation.y = t * 0.24;
         if (controls && controls.update) controls.update();
         renderer.render(scene, camera);
       }
 
-      requestAnimationFrame(animate);
+      requestAnimationFrame(renderLoop);
 
       window.addEventListener('resize', () => {
         camera.aspect = window.innerWidth / window.innerHeight;
@@ -455,4 +565,3 @@
   </script>
 </body>
 </html>
-
