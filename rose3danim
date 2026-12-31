@@ -3,59 +3,68 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>3D Роза из слов «Я люблю тебя»</title>
+  <title>Rose of Love — Telegram Mini App</title>
+  <script src="https://telegram.org"></script>
   <style>
-    * { margin: 0; padding: 0; box-sizing: border-box; }
-    body {
-      background: #050204;
-      overflow: hidden;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      color: #fff;
-      touch-action: none;
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
     }
-    canvas { display: block; width: 100vw; height: 100vh; }
-    .ui {
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #030103;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+    #canvas-container {
+      width: 100vw;
+      height: 100vh;
+      display: block;
+    }
+    .overlay-ui {
       position: fixed;
-      bottom: 24px;
+      bottom: 28px;
       left: 0;
-      right: 0;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 10px;
+      width: 100%;
+      text-align: center;
       pointer-events: none;
       z-index: 10;
-    }
-    .caption {
-      font-size: 14px;
-      letter-spacing: 0.5px;
-      color: rgba(255, 190, 210, 0.85);
-      text-shadow: 0 0 12px rgba(255, 40, 100, 0.6);
-      text-align: center;
       padding: 0 16px;
     }
-    .btn {
+    .subtitle {
+      color: rgba(255, 192, 214, 0.88);
+      font-size: 15px;
+      font-weight: 500;
+      letter-spacing: 0.4px;
+      text-shadow: 0 0 14px rgba(255, 65, 125, 0.7);
+      margin-bottom: 12px;
+      opacity: 0;
+      transition: opacity 1.5s ease;
+    }
+    .subtitle.visible {
+      opacity: 1;
+    }
+    .replay-btn {
       pointer-events: auto;
-      background: rgba(255, 45, 95, 0.18);
-      border: 1px solid rgba(255, 90, 130, 0.45);
-      color: #ffd6e2;
+      background: rgba(255, 65, 125, 0.16);
+      border: 1px solid rgba(255, 105, 155, 0.45);
+      color: #ffd6e5;
       padding: 8px 18px;
       border-radius: 20px;
       font-size: 13px;
       cursor: pointer;
       backdrop-filter: blur(6px);
-      transition: all 0.25s ease;
+      transition: transform 0.15s ease, background 0.2s ease;
     }
-    .btn:hover { background: rgba(255, 45, 95, 0.35); }
+    .replay-btn:active {
+      transform: scale(0.95);
+      background: rgba(255, 65, 125, 0.32);
+    }
   </style>
-</head>
-<body>
-  <div class="ui">
-    <div class="caption">Роза, созданная из слов «Я люблю тебя» на разных языках</div>
-    <button class="btn" id="replayBtn">Собрать заново</button>
-  </div>
-
-  <!-- Подключение Three.js и OrbitControls -->
   <script type="importmap">
     {
       "imports": {
@@ -64,51 +73,78 @@
       }
     }
   </script>
+</head>
+<body>
+  <div id="canvas-container"></div>
+
+  <div class="overlay-ui">
+    <div class="subtitle" id="caption">A love flower made of "I love you" in 117 languages</div>
+    <button class="replay-btn" id="replayBtn">Собрать заново</button>
+  </div>
 
   <script type="module">
     import * as THREE from 'three';
     import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
-    // 1. Список фраз (можно дополнить до 117+ или вписать свои)
+    const tg = window.Telegram?.WebApp;
+    if (tg) {
+      tg.ready();
+      tg.expand();
+      if (tg.setHeaderColor) tg.setHeaderColor('#030103');
+      if (tg.setBackgroundColor) tg.setBackgroundColor('#030103');
+    }
+
     const PHRASES = [
-      "Я люблю тебя", "I love you", "Je t'aime", "Te amo", "Ti amo",
-      "Ich liebe dich", "愛してる", "사랑해", "我爱你", "أحبك",
-      "Eu te amo", "Ik hou van jou", "Jag älskar dig", "Kocham Cię",
-      "Seni seviyorum", "Σ' αγαπώ", "Ani ohev otach", "मैं तुमसे प्यार करता हूँ",
-      "Aku cinta kamu", "Mahal kita", "Anh yêu em", "ฉันรักคุณ",
-      "Miluji tě", "Szeretlek", "Te iubesc", "Обичам те", "Volim te",
-      "Я кохаю тебе", "Я цябе кахаю", "Мен сені сүйемін", "მიყვარხარ",
-      "Ես քեզ սիրում եմ", "Mən səni sevirəm", "Aš tave myliu", "Es tevi mīlu",
-      "Ma armastan sind", "Minä rakastan sinua", "Jeg elsker deg", "Ég elska þig",
-      "Tá grá agam duit", "Rwy'n dy garu di", "Mi amas vin", "Te quiero"
+      "I Love You", "Я тебя люблю", "Je t'aime", "Te amo", "Ich liebe dich",
+      "Ti amo", "Eu te amo", "愛してる", "사랑합니다", "我爱你",
+      "أحبك", "मैं तुमसे प्यार करता हूँ", "আমি তোমায় ভালোবাসি", "Seni seviyorum", "Ik hou van jou",
+      "Jag älskar dig", "Kocham Cię", "Σ' αγαπώ", "ฉันรักคุณ", "Anh yêu em",
+      "Aku cinta kamu", "Mahal kita", "Miluji tě", "Szeretlek", "Te iubesc",
+      "Обичам те", "Volim te", "Ljubim te", "Mīlu tevi", "Aš tave myliu",
+      "Ma armastan sind", "Rakastan sinua", "Jeg elsker deg", "Jeg elsker dig", "Ég elska þig",
+      "Tá grá agam duit", "Rwy'n dy garu di", "T'estimo", "Maite zaitut", "Quérote",
+      "Волим те", "Те сакам", "Тë dua", "Я цябе кахаю", "Я тебе кохаю",
+      "Мен сені сүйемін", "Мен сени сүйөм", "Men seni sevaman", "Men seni söýýärin", "Ман туро дӯст медорам",
+      "Ես քեզ սիրում եմ", "მიყვარხარ", "Mən səni sevirəm", "Би чамд хайртай", "ང་ཁྱོད་ལ་དགའ།",
+      "မင်းကိုချစ်တယ်", "ខ្ញុំស្រឡាញ់អ្នក", "ຂ້ອຍຮັກເຈົ້າ", "म तिमीलाई माया गर्छु", "मम् त्वयि स्निह्यामि",
+      "நான் உன்னை காதலிக்கிறேன்", "నేను నిన్ను ప్రేమిస్తున్నాను", "ನಾನು ನಿನ್ನನ್ನು ಪ್ರೀತಿಸುತ್ತೇನೆ", "ഞാൻ നിന്നെ സ്നേഹിക്കുന്നു", "मी तुझ्यावर प्रेम करतो",
+      "હું તને પ્રેમ કરું છું", "ਮੈਂ ਤੈਨੂੰ ਪਿਆਰ ਕਰਦਾ ਹਾਂ", "මම ඔයාට ආදරෙයි", "دوستت دارم", "زه تا سره مینه لرم",
+      "Ez ji te hez dikim", "אני אוהב אותך", "Nakupenda", "Ngiyakuthanda", "Ke a go rata",
+      "Ina son ki", "Mo nifẹ rẹ", "A hụrụ m gị n'anya", "Ewafuwo", "Mi amas vin",
+      "Te amo", "Amo-te", "Ti tengu caru", "T'aimi", "Ech hunn dech gär",
+      "Ik hâld fan dy", "Ek het jou lief", "Ndimakukonda", "Ndinokuda", "ndiyakuthanda",
+      "Ke a u rata", "Tiako ianao", "Aloha wau iā ʻoe", "Ou te alofa ia te oe", "Ofa atu",
+      "Aroha ahau ki a koe", "Saya sayang awak", "Kulo tresno sampeyan", "Abdi bogoh ka anjeun", "Gihigugma ko ikaw",
+      "Ay-ayaten ka", "Kaluguran daka", "Iniibig kita", "Palangga ta ikaw", "Ngiyakutsandza",
+      "Ngiyakuthanda", "Ndakuda", "Ndiyakuthanda", "Waan ku jeclahay", "Mi yuh lob yuh",
+      "Mwen renmen ou", "M'bi fe", "Nga yɛ dɔ wo", "Me do wo", "Kuv hlub koj",
+      "Kuv nyiam koj", "사랑해"
     ];
-
-    // 2. Настройка сцены, камеры и рендера
+    const container = document.getElementById('canvas-container');
     const scene = new THREE.Scene();
-    scene.fog = new THREE.FogExp2(0x050204, 0.045);
+    scene.fog = new THREE.FogExp2(0x030103, 0.032);
 
-    const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 100);
-    camera.position.set(0, 3.8, 9.5);
+    const camera = new THREE.PerspectiveCamera(48, window.innerWidth / window.innerHeight, 0.1, 100);
+    camera.position.set(0, 3.2, 13.5);
 
-    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
     renderer.setSize(window.innerWidth, window.innerHeight);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-    document.body.appendChild(renderer.domElement);
+    container.appendChild(renderer.domElement);
 
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true;
     controls.dampingFactor = 0.05;
-    controls.target.set(0, 1.2, 0);
-    controls.minDistance = 3.5;
-    controls.maxDistance = 18;
+    controls.enablePan = false;
+    controls.minDistance = 5;
+    controls.maxDistance = 24;
+    controls.target.set(0, 0.3, 0);
 
-    // 3. Генерация текстурного атласа со словами на Canvas
-    function createTextAtlas(phrases) {
-      const cols = 4;
-      const rows = Math.ceil(phrases.length / cols);
-      const cellW = 512;
-      const cellH = 128;
-
+    function createTextAtlas() {
+      const cols = 8;
+      const rows = 16;
+      const cellW = 256;
+      const cellH = 64;
       const canvas = document.createElement('canvas');
       canvas.width = cols * cellW;
       canvas.height = rows * cellH;
@@ -118,276 +154,260 @@
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
 
-      phrases.forEach((phrase, i) => {
+      for (let i = 0; i < cols * rows; i++) {
+        const phrase = PHRASES[i % PHRASES.length];
         const col = i % cols;
         const row = Math.floor(i / cols);
-        const x = col * cellW + cellW / 2;
-        const y = row * cellH + cellH / 2;
+        const cx = col * cellW + cellW / 2;
+        const cy = row * cellH + cellH / 2;
 
-        // Подбираем размер шрифта под длину строки
-        const fontSize = phrase.length > 16 ? 34 : 44;
+        const fontSize = phrase.length > 18 ? 22 : phrase.length > 12 ? 26 : 30;
         ctx.font = `600 ${fontSize}px "Segoe UI", Arial, sans-serif`;
 
-        // Мягкое свечение текста
-        ctx.shadowColor = 'rgba(255, 255, 255, 0.65)';
-        ctx.shadowBlur = 8;
+        ctx.shadowColor = 'rgba(255, 255, 255, 0.85)';
+        ctx.shadowBlur = 6;
         ctx.fillStyle = '#ffffff';
-        ctx.fillText(phrase, x, y);
-      });
+        ctx.fillText(phrase, cx, cy);
+      }
 
       const texture = new THREE.CanvasTexture(canvas);
       texture.needsUpdate = true;
-      return { texture, cols, rows, count: phrases.length };
+      return { texture, cols, rows };
     }
 
-    const atlas = createTextAtlas(PHRASES);
+    const atlas = createTextAtlas();
 
-    // 4. Вычисление координат точек для формы РОЗЫ
-    const particlesData = [];
+    const PARTICLE_COUNT = 2600;
+    const startPositions = new Float32Array(PARTICLE_COUNT * 3);
+    const targetPositions = new Float32Array(PARTICLE_COUNT * 3);
+    const colors = new Float32Array(PARTICLE_COUNT * 3);
+    const uvOffsets = new Float32Array(PARTICLE_COUNT * 2);
+    const scales = new Float32Array(PARTICLE_COUNT);
+    const randomSeeds = new Float32Array(PARTICLE_COUNT);
 
-    // А. Лепестки розы (спираль филлотаксиса)
-    const totalPetals = 34;
-    const goldenAngle = 137.508 * (Math.PI / 180);
+    const colorCore = new THREE.Color(0x9e0b38);
+    const colorMid = new THREE.Color(0xf7437e);
+    const colorEdge = new THREE.Color(0xffb8d1);
+    const colorStem = new THREE.Color(0x2e8b57);
+    const colorLeaf = new THREE.Color(0x45b36b);
 
-    for (let p = 0; p < totalPetals; p++) {
-      const progress = p / totalPetals; // 0 = центр бутона, 1 = внешний лепесток
-      const theta = p * goldenAngle;
+    const budCount = Math.floor(PARTICLE_COUNT * 0.72);
+    const stemCount = Math.floor(PARTICLE_COUNT * 0.14);
+    const leafCount = PARTICLE_COUNT - budCount - stemCount;
 
-      // Размеры лепестка увеличиваются к краям
-      const petalWidth = 0.55 + progress * 1.45;
-      const petalHeight = 0.95 + progress * 1.35;
-      // Насколько сильно лепесток раскрыт наружу
-      const openAngle = 0.14 + Math.pow(progress, 1.35) * 1.05;
-      const baseRadius = 0.12 + progress * 0.65;
-      const baseY = 2.1 - progress * 0.35;
+    let idx = 0;
 
-      // Плотность текстовых строк на одном лепестке
-      const rowsOnPetal = Math.floor(7 + progress * 6);
-      const colsOnPetal = Math.floor(4 + progress * 5);
+    // 1. Бутон розы
+    const goldenAngle = Math.PI * (3 - Math.sqrt(5));
+    for (let i = 0; i < budCount; i++, idx++) {
+      const t = i / budCount;
+      const angle = i * goldenAngle;
 
-      for (let r = 0; r < rowsOnPetal; r++) {
-        const v = r / (rowsOnPetal - 1); // 0 = низ лепестка, 1 = верхний край
-        // Округлый силуэт лепестка розы
-        const widthProfile = Math.sin(Math.pow(v, 0.72) * Math.PI);
+      const petalWave = Math.sin(angle * 5.0 + t * 8.0) * 0.22 * t;
+      const radius = Math.pow(t, 0.62) * 3.1 + petalWave;
+      const cupHeight = Math.pow(t, 1.45) * 2.5 - Math.cos(t * Math.PI * 3.0) * 0.22;
+      const curlOut = Math.sin(t * Math.PI) * 0.45;
 
-        for (let c = 0; c < colsOnPetal; c++) {
-          const u = colsOnPetal === 1 ? 0 : (c / (colsOnPetal - 1)) * 2 - 1; // от -1 до 1
+      targetPositions[idx * 3] = (radius + curlOut) * Math.cos(angle);
+      targetPositions[idx * 3 + 1] = cupHeight + 0.9;
+      targetPositions[idx * 3 + 2] = (radius + curlOut) * Math.sin(angle);
 
-          // Отсекаем углы, чтобы лепесток был округлым, а не квадратным
-          if (Math.abs(u) > widthProfile + 0.15) continue;
-
-          // Локальные координаты на лепестке
-          const localX = u * (petalWidth * 0.5) * widthProfile;
-          // Чашеобразный изгиб (лепесток обхватывает центр)
-          const cupDepth = (1 - u * u) * 0.28 * (1 - progress * 0.3);
-          // Характерный для розы отворот верхнего края лепестка наружу
-          const curlOut = v > 0.72 ? Math.pow((v - 0.72) / 0.28, 2) * (0.25 + progress * 0.45) : 0;
-
-          const radialDist = baseRadius + v * petalHeight * Math.sin(openAngle) - cupDepth + curlOut;
-          const localY = baseY + v * petalHeight * Math.cos(openAngle);
-
-          // Поворот вокруг оси Y по спирали
-          const cosT = Math.cos(theta);
-          const sinT = Math.sin(theta);
-
-          const x = radialDist * cosT - localX * sinT;
-          const z = radialDist * sinT + localX * cosT;
-          const y = localY;
-
-          // Градиент цвета розы: глубокий рубиновый в центре -> алый -> нежно-розовый по краям
-          const color = new THREE.Color();
-          const hue = 0.96 + progress * 0.025 + v * 0.015; // от малиново-красного к розовому
-          const sat = 0.88 - v * 0.18;
-          const light = 0.26 + progress * 0.24 + v * 0.16;
-          color.setHSL(hue % 1, sat, light);
-
-          // Касательная ориентация слова вдоль лепестка
-          const rotY = -theta + Math.PI / 2;
-          const rotX = -openAngle * 0.65 + (v > 0.75 ? 0.4 : 0);
-
-          particlesData.push({
-            target: new THREE.Vector3(x, y, z),
-            rotation: new THREE.Euler(rotX, rotY, 0, 'YXZ'),
-            scale: 0.42 + progress * 0.22,
-            color,
-            delay: progress * 0.35 + v * 0.15
-          });
-        }
+      const c = new THREE.Color();
+      if (t < 0.45) {
+        c.lerpColors(colorCore, colorMid, t / 0.45);
+      } else {
+        c.lerpColors(colorMid, colorEdge, (t - 0.45) / 0.55);
       }
+      c.offsetHSL((Math.random() - 0.5) * 0.02, 0, (Math.random() - 0.5) * 0.08);
+
+      colors[idx * 3] = c.r;
+      colors[idx * 3 + 1] = c.g;
+      colors[idx * 3 + 2] = c.b;
+      scales[idx] = 0.85 + t * 0.55;
     }
 
-    // Б. Стебель розы с лёгким естественным изгибом
-    const stemPoints = 140;
-    for (let i = 0; i < stemPoints; i++) {
-      const t = i / stemPoints; // 0 = под бутоном, 1 = низ стебля
-      const y = 1.75 - t * 4.2;
-      const curveX = Math.sin(t * Math.PI) * 0.25;
-      const angle = i * 0.85;
-      const radius = 0.11 * (1 - t * 0.2);
+    // 2. Стебель розы
+    for (let i = 0; i < stemCount; i++, idx++) {
+      const t = i / stemCount;
+      const y = 0.9 - t * 5.4;
+      const bendX = Math.sin(t * Math.PI * 1.1) * 0.35;
+      const bendZ = Math.cos(t * Math.PI * 0.8) * 0.15;
+      const theta = Math.random() * Math.PI * 2;
+      const r = 0.12 + Math.random() * 0.08;
 
-      const x = curveX + Math.cos(angle) * radius;
-      const z = Math.sin(angle) * radius;
+      targetPositions[idx * 3] = bendX + Math.cos(theta) * r;
+      targetPositions[idx * 3 + 1] = y;
+      targetPositions[idx * 3 + 2] = bendZ + Math.sin(theta) * r;
 
-      const color = new THREE.Color().setHSL(0.34, 0.75, 0.25 + (1 - t) * 0.15);
-
-      particlesData.push({
-        target: new THREE.Vector3(x, y, z),
-        rotation: new THREE.Euler(0, -angle + Math.PI / 2, 0),
-        scale: 0.45,
-        color,
-        delay: 0.1 + t * 0.3
-      });
+      const c = colorStem.clone().offsetHSL(0, 0, (Math.random() - 0.5) * 0.1);
+      colors[idx * 3] = c.r;
+      colors[idx * 3 + 1] = c.g;
+      colors[idx * 3 + 2] = c.b;
+      scales[idx] = 0.72;
     }
 
-    // В. Два резных листа на стебле
-    const leaves = [
-      { yBase: 0.35, dir: 1, tilt: 0.55 },
-      { yBase: -0.55, dir: -1, tilt: 0.65 }
-    ];
+    // 3. Листья розы
+    for (let i = 0; i < leafCount; i++, idx++) {
+      const isSecondLeaf = i % 2 === 0;
+      const u = Math.random();
+      const v = (Math.random() - 0.5) * 2;
 
-    leaves.forEach((leaf) => {
-      for (let r = 0; r < 10; r++) {
-        const v = r / 9;
-        const width = Math.sin(v * Math.PI) * 0.65;
-        const cols = Math.max(1, Math.floor(width * 7));
+      const leafWidth = Math.sin(u * Math.PI) * 0.85 * (1 - u * 0.25);
+      const localX = u * 2.1;
+      const localZ = v * leafWidth;
+      const localY = Math.sin(u * Math.PI) * 0.25 - Math.abs(v) * 0.12;
 
-        for (let c = 0; c < cols; c++) {
-          const u = cols === 1 ? 0 : (c / (cols - 1)) * 2 - 1;
-          const dist = 0.15 + v * 1.45;
-          const x = leaf.dir * (dist * Math.cos(leaf.tilt) + 0.12);
-          const y = leaf.yBase - dist * Math.sin(leaf.tilt) + Math.sin(v * Math.PI) * 0.15;
-          const z = u * width;
+      const dir = isSecondLeaf ? 1 : -1;
+      const attachY = isSecondLeaf ? -1.3 : -2.2;
 
-          const color = new THREE.Color().setHSL(0.35, 0.8, 0.28 + v * 0.16);
-          particlesData.push({
-            target: new THREE.Vector3(x, y, z),
-            rotation: new THREE.Euler(0.2, leaf.dir > 0 ? 0 : Math.PI, -leaf.dir * leaf.tilt),
-            scale: 0.44,
-            color,
-            delay: 0.25 + v * 0.2
-          });
+      targetPositions[idx * 3] = dir * (localX * Math.cos(0.3) - localY * Math.sin(0.3)) + (isSecondLeaf ? 0.22 : 0.12);
+      targetPositions[idx * 3 + 1] = attachY + localX * Math.sin(0.3) + localY * Math.cos(0.3);
+      targetPositions[idx * 3 + 2] = localZ + dir * 0.15;
+
+      const c = colorLeaf.clone().lerp(colorStem, Math.abs(v) * 0.4);
+      colors[idx * 3] = c.r;
+      colors[idx * 3 + 1] = c.g;
+      colors[idx * 3 + 2] = c.b;
+      scales[idx] = 0.75;
+    }
+    for (let i = 0; i < PARTICLE_COUNT; i++) {
+      startPositions[i * 3] = (Math.random() - 0.5) * 26;
+      startPositions[i * 3 + 1] = (Math.random() - 0.5) * 22;
+      startPositions[i * 3 + 2] = (Math.random() - 0.5) * 26;
+
+      const cellIndex = Math.floor(Math.random() * (atlas.cols * atlas.rows));
+      const col = cellIndex % atlas.cols;
+      const row = Math.floor(cellIndex / atlas.cols);
+      uvOffsets[i * 2] = col / atlas.cols;
+      uvOffsets[i * 2 + 1] = 1.0 - (row + 1) / atlas.rows;
+
+      randomSeeds[i] = Math.random();
+    }
+
+    const baseGeometry = new THREE.PlaneGeometry(0.95, 0.24);
+    const geometry = new THREE.InstancedBufferGeometry();
+    geometry.index = baseGeometry.index;
+    geometry.attributes.position = baseGeometry.attributes.position;
+    geometry.attributes.uv = baseGeometry.attributes.uv;
+
+    geometry.setAttribute('aStartPos', new THREE.InstancedBufferAttribute(startPositions, 3));
+    geometry.setAttribute('aTargetPos', new THREE.InstancedBufferAttribute(targetPositions, 3));
+    geometry.setAttribute('aColor', new THREE.InstancedBufferAttribute(colors, 3));
+    geometry.setAttribute('aUvOffset', new THREE.InstancedBufferAttribute(uvOffsets, 2));
+    geometry.setAttribute('aScale', new THREE.InstancedBufferAttribute(scales, 1));
+    geometry.setAttribute('aSeed', new THREE.InstancedBufferAttribute(randomSeeds, 1));
+
+    const material = new THREE.ShaderMaterial({
+      uniforms: {
+        uTime: { value: 0 },
+        uProgress: { value: 0 },
+        uAtlas: { value: atlas.texture },
+        uAtlasScale: { value: new THREE.Vector2(1 / atlas.cols, 1 / atlas.rows) }
+      },
+      vertexShader: `
+        attribute vec3 aStartPos;
+        attribute vec3 aTargetPos;
+        attribute vec3 aColor;
+        attribute vec2 aUvOffset;
+        attribute float aScale;
+        attribute float aSeed;
+
+        uniform float uTime;
+        uniform float uProgress;
+        uniform vec2 uAtlasScale;
+
+        varying vec2 vUv;
+        varying vec3 vColor;
+        varying float vAlpha;
+
+        float easeOutCubic(float x) {
+          return 1.0 - pow(1.0 - x, 3.0);
         }
-      }
+
+        void main() {
+          vUv = uv * uAtlasScale + aUvOffset;
+          vColor = aColor;
+
+          float localProgress = clamp((uProgress - aSeed * 0.28) / 0.72, 0.0, 1.0);
+          float eased = easeOutCubic(localProgress);
+
+          float spinAngle = (1.0 - eased) * 4.5 * (aSeed - 0.5);
+          vec3 pos = mix(aStartPos, aTargetPos, eased);
+
+          float s = sin(spinAngle);
+          float c = cos(spinAngle);
+          pos.xz = mat2(c, -s, s, c) * pos.xz;
+
+          float breath = sin(uTime * 1.6 + pos.y * 1.4 + aSeed * 6.28) * 0.035 * eased;
+          pos.x += breath;
+          pos.z += breath * 0.7;
+
+          vec4 mvPosition = modelViewMatrix * vec4(pos, 1.0);
+          mvPosition.xy += position.xy * aScale * (0.65 + 0.35 * eased);
+
+          vAlpha = smoothstep(0.0, 0.25, localProgress) * 0.92;
+          gl_Position = projectionMatrix * mvPosition;
+        }
+      `,
+      fragmentShader: `
+        uniform sampler2D uAtlas;
+        varying vec2 vUv;
+        varying vec3 vColor;
+        varying float vAlpha;
+
+        void main() {
+          vec4 tex = texture2D(uAtlas, vUv);
+          if (tex.a < 0.08) discard;
+          gl_FragColor = vec4(vColor * tex.rgb * 1.25, tex.a * vAlpha);
+        }
+      `,
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending
     });
 
-    // 5. Создание InstancedMesh для быстрой отрисовки тысяч фраз на 60 FPS
-    const count = particlesData.length;
-    const planeGeo = new THREE.PlaneGeometry(1.1, 0.28);
+    const roseMesh = new THREE.Mesh(geometry, material);
+    roseMesh.frustumCulled = false;
+    scene.add(roseMesh);
 
-// Передаём UV-координаты конкретной фразы из атласа для каждого экземпляра
-const uvOffsets = new Float32Array(count * 2);
-const uvScale = new Float32Array([1 / atlas.cols, 1 / atlas.rows]);
-for (let i = 0; i < count; i++) {
-const phraseIdx = i % atlas.count;
-const col = phraseIdx % atlas.cols;
-const row = Math.floor(phraseIdx / atlas.cols);
-uvOffsets[i * 2] = col / atlas.cols;
-// В WebGL ось V текстуры идёт снизу вверх
-uvOffsets[i * 2 + 1] = 1 - (row + 1) / atlas.rows;
-}
-planeGeo.setAttribute('aUvOffset', new THREE.InstancedBufferAttribute(uvOffsets, 2));
-const material = new THREE.MeshBasicMaterial({
-map: atlas.texture,
-transparent: true,
-depthWrite: false,
-blending: THREE.AdditiveBlending,
-side: THREE.DoubleSide
-});
-// Модифицируем стандартный шейдер для выбора нужного слова из атласа
-material.onBeforeCompile = (shader) => {
-shader.uniforms.uUvScale = { value: new THREE.Vector2(uvScale[0], uvScale[1]) };
-shader.vertexShader = shader.vertexShader
-.replace(
-'#include ',
-#include <common> attribute vec2 aUvOffset; uniform vec2 uUvScale; varying vec2 vCustomUv;
-)
-.replace(
-'#include <uv_vertex>',
-#include <uv_vertex> vCustomUv = uv * uUvScale + aUvOffset;
-);
-shader.fragmentShader = shader.fragmentShader
-.replace(
-'#include ',
-#include <common> varying vec2 vCustomUv;
-)
-.replace(
-'#include <map_fragment>',
-vec4 sampledDiffuseColor = texture2D(map, vCustomUv); diffuseColor *= sampledDiffuseColor;
-);
-};
-const instancedMesh = new THREE.InstancedMesh(planeGeo, material, count);
-scene.add(instancedMesh);
-// Генерация стартовых хаотичных позиций для эффекта сборки
-const startPositions = [];
-const startRotations = [];
-function resetAnimation() {
-startPositions.length = 0;
-startRotations.length = 0;
-for (let i = 0; i < count; i++) {
-const p = particlesData[i];
-instancedMesh.setColorAt(i, p.color);
-// Разбрасываем слова в пространстве вокруг цветка
-const spread = 12;
-startPositions.push(new THREE.Vector3(
-(Math.random() - 0.5) * spread * 1.6,
-(Math.random() - 0.5) * spread + 1.5,
-(Math.random() - 0.5) * spread * 1.6
-));
-startRotations.push(new THREE.Euler(
-Math.random() * Math.PI * 2,
-Math.random() * Math.PI * 2,
-Math.random() * Math.PI * 2
-));
-}
-instancedMesh.instanceColor.needsUpdate = true;
-animStartTime = performance.now();
-}
-let animStartTime = performance.now();
-resetAnimation();
-document.getElementById('replayBtn').addEventListener('click', resetAnimation);
-// Плавная функция замедления (easeOutCubic)
-function easeOutCubic(x) {
-return 1 - Math.pow(1 - x, 3);
-}
-const dummy = new THREE.Object3D();
-// 6. Цикл рендеринга и анимации
-function animate(now) {
-requestAnimationFrame(animate);
-const elapsed = (now - animStartTime) / 1000;
-const duration = 3.6; // время сборки бутона (секунды)
-for (let i = 0; i < count; i++) {
-const p = particlesData[i];
-const rawT = Math.min(Math.max((elapsed - p.delay) / duration, 0), 1);
-const t = easeOutCubic(rawT);
-// Интерполяция позиции
-dummy.position.lerpVectors(startPositions[i], p.target, t);
-// Лёгкое "дыхание" лепестков после сборки
-if (rawT >= 1) {
-const breathe = Math.sin(elapsed * 1.8 + p.target.y * 1.5) * 0.015;
-dummy.position.x += p.target.x * breathe;
-dummy.position.z += p.target.z * breathe;
-}
-// Интерполяция поворота
-dummy.rotation.set(
-THREE.MathUtils.lerp(startRotations[i].x, p.rotation.x, t),
-THREE.MathUtils.lerp(startRotations[i].y, p.rotation.y, t),
-THREE.MathUtils.lerp(startRotations[i].z, p.rotation.z, t)
-);
-const s = p.scale * (0.4 + 0.6 * t);
-dummy.scale.set(s, s, s);
-dummy.updateMatrix();
-instancedMesh.setMatrixAt(i, dummy.matrix);
-}
-instancedMesh.instanceMatrix.needsUpdate = true;
-// Медленное вращение всей розы
-instancedMesh.rotation.y = elapsed * 0.18;
-controls.update();
-renderer.render(scene, camera);
-}
-requestAnimationFrame(animate);
-// Адаптация под размер окна
-window.addEventListener('resize', () => {
-camera.aspect = window.innerWidth / window.innerHeight;
-camera.updateProjectionMatrix();
-renderer.setSize(window.innerWidth, window.innerHeight);
-});
+    let startTime = performance.now();
+    const assemblyDuration = 4.6;
+    const captionEl = document.getElementById('caption');
+
+    function resetAnimation() {
+      startTime = performance.now();
+      captionEl.classList.remove('visible');
+      if (tg?.HapticFeedback) tg.HapticFeedback.impactOccurred('light');
+    }
+
+    document.getElementById('replayBtn').addEventListener('click', resetAnimation);
+
+    function animate(now) {
+      requestAnimationFrame(animate);
+
+      const elapsed = (now - startTime) / 1000;
+      const progress = Math.min(elapsed / assemblyDuration, 1.0);
+
+      material.uniforms.uTime.value = elapsed;
+      material.uniforms.uProgress.value = progress;
+
+      if (progress > 0.78 && !captionEl.classList.contains('visible')) {
+        captionEl.classList.add('visible');
+      }
+
+      roseMesh.rotation.y = elapsed * 0.22;
+
+      controls.update();
+      renderer.render(scene, camera);
+    }
+
+    requestAnimationFrame(animate);
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+  </script>
+</body>
+</html>
